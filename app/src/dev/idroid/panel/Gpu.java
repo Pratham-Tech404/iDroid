@@ -180,6 +180,10 @@ final class Gpu {
             invalidateStaleCache(c, dir, host, bundleDst);
             // Inspect the previous boot's log before clearing it (preferTurnip).
             List<Attempt> order = attempts(c, home, device);
+            // Keep the last host log before this boot replaces it. A host can start
+            // successfully and then exit while iOS is running; the next launch must not
+            // erase the evidence needed to diagnose that failure.
+            LogShare.beforeGpuStart(home);
             log.delete();
             boolean prepDone = false;
             if (beforeOptions != null && needsIdentityPanel(device, display)) {
