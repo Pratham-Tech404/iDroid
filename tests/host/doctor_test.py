@@ -5,11 +5,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import subprocess
-import tempfile
 import unittest
 
 
-DOCTOR = Path(__file__).resolve().parents[1] / "scripts" / "doctor.sh"
+DOCTOR = Path(__file__).resolve().parents[2] / "scripts" / "doctor.sh"
 
 
 class DoctorTest(unittest.TestCase):
