@@ -220,6 +220,7 @@ final class Gpu {
                 // It listens once it has its device: a moment where there is one.
                 if (listens(p, log, from, SOCKET)) {
                     Log.i(TAG, "the GPU's host is up (" + a.name() + ", " + a.probe + ")");
+                    watchHost(p, new File(home, "gpu-host-lifecycle.log"), a);
                     remember(c, home, a, !timedOut);
                     if (beforeOptions != null && !prepDone) {
                         beforeOptions.run();
@@ -564,6 +565,33 @@ final class Gpu {
         if (small) b.environment().put("M2V_SMALL_FLOOR", "1");
         b.environment().put("TMPDIR", new File(dir, "tmp").getPath());
         return b.start();
+    }
+
+    /**
+     * Keep the host's eventual exit status in the same log as its startup diagnostics. Readiness
+     * only proves that the host acquired the device and opened its socket; it does not prove that
+     * the process survives while the guest is using it.
+     */
+    private static void watchHost(Process p, File log, Attempt attempt) {
+        long pid = p.pid();
+        Thread watcher = new Thread(() -> {
+            try {
+                int status = p.waitFor();
+                String line = "gpu-host: process exited (pid=" + pid + ", status=" + status
+                        + ", driver=" + attempt.name() + ", probe=" + attempt.probe + ")\n";
+                try (FileOutputStream out = new FileOutputStream(log, true)) {
+                    out.write(line.getBytes(StandardCharsets.UTF_8));
+                } catch (IOException e) {
+                    Log.w(TAG, "cannot record GPU host exit status", e);
+                }
+                Log.w(TAG, "GPU host exited (pid=" + pid + ", status=" + status
+                        + ", driver=" + attempt.name() + ", probe=" + attempt.probe + ")");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "gpu-host-watch");
+        watcher.setDaemon(true);
+        watcher.start();
     }
 
     /**
