@@ -725,7 +725,7 @@ final class Gpu {
     /**
      * Readiness only proves that gpu-host opened its socket. Keep watching the process for
      * the rest of the boot so a later exit is available in the next diagnostic archive.
-     * Process.pid() is intentionally avoided: the APK is compiled against Java 8.
+     * The PID comes from gpu-host itself because the APK targets Java 8.
      */
     private static void watchHost(Process process, File hostLog, long from, File log, Attempt attempt) {
         String bootId = UUID.randomUUID().toString();
