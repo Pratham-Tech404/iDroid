@@ -341,8 +341,13 @@ bool connect_host(int fd) {
 
 int dial() {
   int fd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
-  if (fd >= 0 && !connect_host(fd)) {
+  if (fd < 0) {
+    logf("ikernel: GPU IPC socket creation failed (errno %d)", errno);
+    return -1;
+  }
+  if (!connect_host(fd)) {
     const int error = errno;
+    logf("ikernel: GPU IPC connect failed (errno %d)", error);
     ::close(fd);
     errno = error;
     return -1;
@@ -362,7 +367,15 @@ bool exchange(int fd, const gpulink::Request& rq, const void* struct_in, gpulink
   ssize_t n;
   do n = sendmsg(fd, &msg, MSG_NOSIGNAL);
   while (n < 0 && errno == EINTR && !thread_ending());
-  if (n != static_cast<ssize_t>(sizeof rq + rq.struct_in_size)) return false;
+  if (n < 0) {
+    logf("ikernel: GPU IPC send failed (op %#x, errno %d)", rq.op, errno);
+    return false;
+  }
+  if (n != static_cast<ssize_t>(sizeof rq + rq.struct_in_size)) {
+    logf("ikernel: GPU IPC short send (op %#x, sent %zd of %zu bytes)", rq.op, n,
+         sizeof rq + rq.struct_in_size);
+    return false;
+  }
   if (submitted) *submitted = true;
   const bool small_reply = rq.op != gpulink::kHello && rq.struct_out_max <= 256;
   alignas(gpulink::Reply) uint8_t small_buf[sizeof rp + 256];
@@ -386,7 +399,16 @@ bool exchange(int fd, const gpulink::Request& rq, const void* struct_in, gpulink
   // submitting threads. Discard the connection along with its pending reply.
   do n = recvmsg(fd, &reply, MSG_CMSG_CLOEXEC);
   while (n < 0 && errno == EINTR && !thread_ending());
-  if (n < 0) return false;  // No control message was received.
+  if (n < 0) {
+    logf("ikernel: GPU IPC receive failed (op %#x, errno %d)", rq.op, errno);
+    return false;
+  }
+  if (n == 0) {
+    // The local client can shut down an in-flight socket too; EOF alone does not
+    // establish that gpu-host itself exited.
+    logf("ikernel: GPU IPC reply ended before data (op %#x)", rq.op);
+    return false;
+  }
   int got = -1;
   bool cmsg_bad = false;
   for (cmsghdr* cm = CMSG_FIRSTHDR(&reply); cm; cm = CMSG_NXTHDR(&reply, cm)) {
@@ -415,6 +437,9 @@ bool exchange(int fd, const gpulink::Request& rq, const void* struct_in, gpulink
   if (ok) {
     if (rp.struct_out_size) bytes.assign(recv_buf + sizeof rp, recv_buf + n);
     else bytes.clear();
+  } else {
+    logf("ikernel: malformed GPU IPC reply (op %#x, bytes %zd, flags %#x)", rq.op, n,
+         reply.msg_flags);
   }
   if (ok && passed) *passed = got;
   else if (got >= 0) ::close(got);
@@ -487,6 +512,12 @@ int take_connection(uint32_t* generation, uint64_t* owner, bool require_open) {
   std::lock_guard<std::mutex> hold(g_lock);
   auto it = std::find(g_connecting.begin(), g_connecting.end(), fd);
   if (it != g_connecting.end()) g_connecting.erase(it);
+  if (!answered) {
+    logf("ikernel: GPU IPC handshake did not complete (op %#x)", rq.op);
+  } else if (rp.result != 0 || (!client && (region < 0 || !rp.client))) {
+    logf("ikernel: GPU IPC handshake rejected (op %#x, result %d, region fd %d)",
+         rq.op, rp.result, region);
+  }
   if (!answered || rp.result != 0 || (!client && (region < 0 || !rp.client))) {
     if (region >= 0) ::close(region);
     ::close(fd);
