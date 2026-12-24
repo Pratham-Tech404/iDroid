@@ -10,10 +10,14 @@ public final class GpuHostLifecycleTest {
         File home = Files.createTempDirectory("gpu-lifecycle").toFile();
         File log = new File(home, "gpu-host-lifecycle.log");
         try {
-            GpuHostLifecycle.appendExit(log, "boot-a", "system", "YES", 17, 1234L);
+            Files.write(new File(home, "gpu-host.log").toPath(),
+                    "startup\\ngpu-host: pid=4321\\ngpu-host: listening on @gpu\\n".getBytes(StandardCharsets.UTF_8));
+            long pid = GpuHostLifecycle.readPid(new File(home, "gpu-host.log"), 0);
+            if (pid != 4321L) throw new AssertionError("native PID not read: " + pid);
+            GpuHostLifecycle.appendExit(log, "boot-a", pid, "system", "YES", 17, 1234L);
             String first = new String(Files.readAllBytes(log.toPath()), StandardCharsets.UTF_8);
             if (!first.contains("time_ms=1234") || !first.contains("boot=boot-a")
-                    || !first.contains("event=exit status=17") || !first.contains("driver=system")
+                    || !first.contains("event=exit pid=4321 status=17") || !first.contains("driver=system")
                     || !first.contains("probe=YES"))
                 throw new AssertionError("missing lifecycle fields: " + first);
 
@@ -21,7 +25,7 @@ public final class GpuHostLifecycleTest {
             while (large.length() < GpuHostLifecycle.MAX_BYTES)
                 large.append("old diagnostic record\n");
             Files.write(log.toPath(), large.toString().getBytes(StandardCharsets.UTF_8));
-            GpuHostLifecycle.appendExit(log, "boot-b", "turnip", "APPS", 9, 5678L);
+            GpuHostLifecycle.appendExit(log, "boot-b", -1, "turnip", "APPS", 9, 5678L);
             byte[] bytes = Files.readAllBytes(log.toPath());
             String bounded = new String(bytes, StandardCharsets.UTF_8);
             if (bytes.length > GpuHostLifecycle.MAX_BYTES || !bounded.contains("boot=boot-b")
