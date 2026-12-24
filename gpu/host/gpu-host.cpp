@@ -4483,6 +4483,7 @@ int main(int argc, char** argv) {
         else host.dump();
       }
   }).detach();
+  say("pid=%d", getpid());
   say("listening on %s", path);
   // A missing eventfd leaves the original startup and QueueCreate scans in place.
   pollfd wake[] = {{listener, POLLIN, 0}, {host.placement_fd(), POLLIN, 0}};
