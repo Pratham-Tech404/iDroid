@@ -225,6 +225,8 @@ jobs:
             app/src/dev/idroid/panel/FirmwareStaging.java tests/host/FirmwareStagingTest.java \
             app/src/dev/idroid/panel/AppCrashes.java tests/android/AppCrashesTest.java \
             app/src/dev/idroid/panel/GpuCacheKey.java tests/android/GpuCacheKeyTest.java \
+            app/src/dev/idroid/panel/GpuLogRetention.java tests/android/GpuLogRetentionTest.java \
+            app/src/dev/idroid/panel/GpuHostLifecycle.java tests/android/GpuHostLifecycleTest.java \
             app/src/dev/idroid/panel/LocalSocketInput.java tests/android/LocalSocketInputTest.java \
             app/src/dev/idroid/panel/BootWait.java tests/android/BootWaitTest.java \
             app/src/dev/idroid/panel/BootStats.java tests/android/BootStatsTest.java \
@@ -247,7 +249,7 @@ jobs:
                      FirmwareConnectionsTest IpaSpaceTest IpaPayloadTest \
                      InstallJobsTest MotionAxesTest BundleAssetsTest FirmwareRangeTest PanelOutboxTest PanelOutputTest \
                      VolumeKeysTest RimTouchTest OrientationLockSyncTest IosFileTreeTest SendToAndroidStateTest FirmwareStagingTest \
-                     AppCrashesTest \
+                     AppCrashesTest GpuLogRetentionTest GpuHostLifecycleTest \
                      CameraSelectionTest \
                      PenStateTest \
                      BootStatsTest GpuCacheKeyTest LocalSocketInputTest BootWaitTest CameraYuvTest ExitSummaryTest HapticDetectorTest RichTapWorkerTest NetworkReportTest \
