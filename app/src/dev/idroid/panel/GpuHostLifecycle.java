@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 
-/** Writes bounded, timestamped GPU host lifecycle records without relying on Process.pid(). */
+/** Writes bounded, timestamped GPU host lifecycle records. */
 final class GpuHostLifecycle {
     static final int MAX_BYTES = 64 * 1024;
 
