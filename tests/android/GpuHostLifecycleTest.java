@@ -11,7 +11,7 @@ public final class GpuHostLifecycleTest {
         File log = new File(home, "gpu-host-lifecycle.log");
         try {
             Files.write(new File(home, "gpu-host.log").toPath(),
-                    "startup\\ngpu-host: pid=4321\\ngpu-host: listening on @gpu\\n".getBytes(StandardCharsets.UTF_8));
+                    "startup\ngpu-host: pid=4321\ngpu-host: listening on @gpu\n".getBytes(StandardCharsets.UTF_8));
             long pid = GpuHostLifecycle.readPid(new File(home, "gpu-host.log"), 0);
             if (pid != 4321L) throw new AssertionError("native PID not read: " + pid);
             GpuHostLifecycle.appendExit(log, "boot-a", pid, "system", "YES", 17, 1234L);
