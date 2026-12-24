@@ -227,6 +227,7 @@ final class Gpu {
             invalidateStaleCache(c, dir, host, bundleDst);
             // Inspect the previous boot's log before clearing it (preferTurnip).
             List<Attempt> order = attempts(c, home, policy);
+            LogShare.beforeGpuStart(home);
             log.delete();
             boolean prepDone = false;
             if (beforeOptions != null && needsIdentityPanel(device, display)) {
@@ -265,6 +266,7 @@ final class Gpu {
                 if (listens(p, log, from, socket)) {
                     Probe probe = a.effectiveProbe(policy.device, policy.appsOnly, log, from);
                     Log.i(TAG, "the GPU's host is up (" + a.name() + ", " + probe + ")");
+                    watchHost(p, new File(home, "gpu-host-lifecycle.log"), a);
                     remember(c, home, a, policy.driver, !timedOut);
                     if (beforeOptions != null && !prepDone) {
                         beforeOptions.run();
@@ -718,6 +720,32 @@ final class Gpu {
         if (p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) return true;
         p.destroyForcibly();
         return p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    /**
+     * Readiness only proves that gpu-host opened its socket. Keep watching the process for
+     * the rest of the boot so a later exit is available in the next diagnostic archive.
+     * Process.pid() is intentionally avoided: the APK is compiled against Java 8.
+     */
+    private static void watchHost(Process process, File log, Attempt attempt) {
+        String bootId = UUID.randomUUID().toString();
+        Thread watcher = new Thread(() -> {
+            try {
+                int status = process.waitFor();
+                try {
+                    GpuHostLifecycle.appendExit(log, bootId, attempt.name(), attempt.probe.name(),
+                            status, System.currentTimeMillis());
+                } catch (IOException e) {
+                    Log.w(TAG, "cannot record GPU host exit", e);
+                }
+                Log.w(TAG, "GPU host exited (status=" + status + ", driver=" + attempt.name()
+                        + ", probe=" + attempt.probe + ")");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, "gpu-host-watch");
+        watcher.setDaemon(true);
+        watcher.start();
     }
 
     /** The host started in `dir`, its output added to `log`, its caches (compiled pipelines) under HOME. */
