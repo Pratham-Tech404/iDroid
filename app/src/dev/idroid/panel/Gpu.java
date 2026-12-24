@@ -266,7 +266,7 @@ final class Gpu {
                 if (listens(p, log, from, socket)) {
                     Probe probe = a.effectiveProbe(policy.device, policy.appsOnly, log, from);
                     Log.i(TAG, "the GPU's host is up (" + a.name() + ", " + probe + ")");
-                    watchHost(p, new File(home, "gpu-host-lifecycle.log"), a);
+                    watchHost(p, log, from, new File(home, "gpu-host-lifecycle.log"), a);
                     remember(c, home, a, policy.driver, !timedOut);
                     if (beforeOptions != null && !prepDone) {
                         beforeOptions.run();
@@ -727,13 +727,14 @@ final class Gpu {
      * the rest of the boot so a later exit is available in the next diagnostic archive.
      * Process.pid() is intentionally avoided: the APK is compiled against Java 8.
      */
-    private static void watchHost(Process process, File log, Attempt attempt) {
+    private static void watchHost(Process process, File hostLog, long from, File log, Attempt attempt) {
         String bootId = UUID.randomUUID().toString();
+        long pid = GpuHostLifecycle.readPid(hostLog, from);
         Thread watcher = new Thread(() -> {
             try {
                 int status = process.waitFor();
                 try {
-                    GpuHostLifecycle.appendExit(log, bootId, attempt.name(), attempt.probe.name(),
+                    GpuHostLifecycle.appendExit(log, bootId, pid, attempt.name(), attempt.probe.name(),
                             status, System.currentTimeMillis());
                 } catch (IOException e) {
                     Log.w(TAG, "cannot record GPU host exit", e);
