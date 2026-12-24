@@ -341,13 +341,8 @@ bool connect_host(int fd) {
 
 int dial() {
   int fd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
-  if (fd < 0) {
-    logf("ikernel: GPU IPC socket creation failed (errno %d)", errno);
-    return -1;
-  }
-  if (!connect_host(fd)) {
+  if (fd >= 0 && !connect_host(fd)) {
     const int error = errno;
-    logf("ikernel: GPU IPC connect failed (errno %d)", error);
     ::close(fd);
     errno = error;
     return -1;
