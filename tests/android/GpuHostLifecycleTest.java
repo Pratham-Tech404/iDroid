@@ -8,11 +8,12 @@ import java.nio.file.Files;
 public final class GpuHostLifecycleTest {
     public static void main(String[] args) throws Exception {
         File home = Files.createTempDirectory("gpu-lifecycle").toFile();
+        File hostLog = new File(home, "gpu-host.log");
         File log = new File(home, "gpu-host-lifecycle.log");
         try {
-            Files.write(new File(home, "gpu-host.log").toPath(),
+            Files.write(hostLog.toPath(),
                     "startup\ngpu-host: pid=4321\ngpu-host: listening on @gpu\n".getBytes(StandardCharsets.UTF_8));
-            long pid = GpuHostLifecycle.readPid(new File(home, "gpu-host.log"), 0);
+            long pid = GpuHostLifecycle.readPid(hostLog, 0);
             if (pid != 4321L) throw new AssertionError("native PID not read: " + pid);
             GpuHostLifecycle.appendExit(log, "boot-a", pid, "system", "YES", 17, 1234L);
             String first = new String(Files.readAllBytes(log.toPath()), StandardCharsets.UTF_8);
@@ -33,6 +34,7 @@ public final class GpuHostLifecycleTest {
                 throw new AssertionError("lifecycle history was not bounded");
         } finally {
             Files.deleteIfExists(log.toPath());
+            Files.deleteIfExists(hostLog.toPath());
             Files.deleteIfExists(home.toPath());
         }
     }
